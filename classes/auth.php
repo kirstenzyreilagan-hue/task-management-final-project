@@ -23,7 +23,7 @@ public static function requireLogin(): void{
 
 public static function userId(): int{
     self::startSession();
-    return (int)($_SESSION['$user_id'] ?? 0);
+    return (int)($_SESSION['user_id'] ?? 0);
 }
 
 public static function userName(): string{
