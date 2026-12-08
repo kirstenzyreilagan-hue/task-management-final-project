@@ -30,7 +30,7 @@ $flash = auth::getFlash();
                             <a class="nav-link <?= $currentPage === 'dashboard.php' ? 'active' : '' ?>" href="dashboard.php">Dashboard</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link <?= $currentPage === 'task.php' ? 'active' : '' ?>" href="task.php">Tasks</a>
+                            <a class="nav-link <?= $currentPage === 'tasks.php' ? 'active' : '' ?>" href="tasks.php">Tasks</a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link <?= $currentPage === 'projects.php' ? 'active' : '' ?>" href="projects.php">Projects</a>
