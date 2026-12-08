@@ -79,6 +79,11 @@ class user
         $stmt = $this->conn->prepare(
             'SELECT user_id, name, email, role, created_at FROM users WHERE user_id = ?'
         );
+/*added this
+        if(!$stmt){
+            die('SQL Prepare Error: ' . $this->conn->error);
+        }
+*/
         $stmt->bind_param('i', $userId);
         $stmt->execute();
         $row = $stmt->get_result()->fetch_assoc();

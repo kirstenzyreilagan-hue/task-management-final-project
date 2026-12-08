@@ -37,7 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_POST['new_account_password'] ?? '',
             $_POST['new_role'] ?? ''
         );
-        Auth::setFlash($res['success'] ? 'success' : 'danger', $res['message']);
+        auth::setFlash($res['success'] ? 'success' : 'danger', $res['message']);
     }
 
     header('Location: settings.php');
@@ -46,7 +46,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // READ current account record
 $account = $userModel->getById($userId);
-
+/* december 8 added
+if(!$account){
+    auth::logout();
+    auth::setFlash('warning', 'Your account was not found. Please login again.');
+    header('Location: login.php');
+    exit();
+}
+*/
 $pageTitle = 'Account Settings';
 require_once __DIR__ . '/includes/header.php';
 ?>
@@ -75,7 +82,7 @@ require_once __DIR__ . '/includes/header.php';
                     <dd><span class="badge text-bg-primary"><?= auth::escape($account['role']) ?></span></dd>
 
                     <dt class="small text-muted">Member Since</dt>
-                    <dd class="mb-0"><?= date('F d, Y h:i A', strtotime($account['created_at'])) ?></dd>
+                    <dd class="mb-0"><?= date('F d, Y h:i A', strtotime($account['created_at'])) ?></dd><!-- Added this -->
                 </dl>
             </div>
         </div>
