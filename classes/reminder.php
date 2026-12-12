@@ -53,9 +53,10 @@ class Reminder
 
     public function getAllByUser(int $userId): array
     {
-        $sql = 'SELECT r.*, t.task_title, t.due_date AS task_due_date
+        $sql = 'SELECT r.*, t.task_title, t.due_date AS task_due_date, t.priority, u.name, u.email, u.role
                 FROM reminders r
                 INNER JOIN tasks t ON r.task_id = t.task_id
+                INNER JOIN users u ON r.user_id = u.user_id
                 WHERE r.user_id = ?
                 ORDER BY r.reminder_date ASC';
         $stmt = $this->conn->prepare($sql);
@@ -92,6 +93,90 @@ class Reminder
         $row = $stmt->get_result()->fetch_assoc();
         $stmt->close();
         return $row ?: null;
+    }
+
+    public function getByIdWithUser(int $reminderId, int $userId): ?array
+    {
+        $sql = 'SELECT r.*, t.task_title, t.due_date AS task_due_date, t.priority,
+                       u.name, u.email, u.role
+                FROM reminders r
+                INNER JOIN tasks t ON r.task_id = t.task_id
+                INNER JOIN users u ON r.user_id = u.user_id
+                WHERE r.reminder_id = ? AND r.user_id = ?';
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bind_param('ii', $reminderId, $userId);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        return $row ?: null;
+    }
+
+    public function getDuePendingWithUser(int $userId): array
+    {
+        $now = date('Y-m-d H:i:s');
+        $sql = "SELECT r.*, t.task_title, t.due_date AS task_due_date, t.priority,
+                       u.name, u.email, u.role
+                FROM reminders r
+                INNER JOIN tasks t ON r.task_id = t.task_id
+                INNER JOIN users u ON r.user_id = u.user_id
+                WHERE r.user_id = ?
+                  AND r.notification_status = 'Pending'
+                  AND r.reminder_date <= ?
+                ORDER BY r.reminder_date ASC";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bind_param('is', $userId, $now);
+        $stmt->execute();
+        $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+        return $rows;
+    }
+
+    public function dispatchDueAlerts(int $userId, Mailer $mailer): array
+    {
+        $dueReminders = $this->getDuePendingWithUser($userId);
+        $sentCount = 0;
+        $failedCount = 0;
+        $lastError = '';
+
+        foreach ($dueReminders as $rem) {
+            $result = $mailer->sendDeadlineAlert($rem);
+            if ($result['success']) {
+                $this->markAsSent((int)$rem['reminder_id'], $userId);
+                $sentCount++;
+            } else {
+                $failedCount++;
+                $lastError = $result['error'];
+            }
+        }
+
+        return [
+            'checked' => count($dueReminders),
+            'sent'    => $sentCount,
+            'failed'  => $failedCount,
+            'error'   => $lastError
+        ];
+    }
+
+    public function sendSingleAlert(int $reminderId, int $userId, Mailer $mailer): array
+    {
+        $rem = $this->getByIdWithUser($reminderId, $userId);
+        if (!$rem) {
+            return ['success' => false, 'message' => 'Reminder not found.'];
+        }
+
+        $result = $mailer->sendDeadlineAlert($rem);
+        if ($result['success']) {
+            $this->markAsSent($reminderId, $userId);
+            return [
+                'success' => true,
+                'message' => 'Deadline alert emailed to ' . $rem['email'] . ' and marked as Sent.'
+            ];
+        }
+
+        return [
+            'success' => false,
+            'message' => 'Email failed: ' . $result['error']
+        ];
     }
 
     public function update(int $reminderId, int $userId, array $data): bool
